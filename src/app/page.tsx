@@ -111,12 +111,12 @@ const contact = {
   location: "Sippola, Kouvola, Finland",
   locationNote: "Highly local to the Koria project",
   phone: "+46 737 325 656",
-  email: "Josef.lindbom@gmail.com",
+  email: "josef.lindbom@gmail.com",
   born: 1987,
 };
 
 const profileTexts = [
-  "I am a hands-on fixer, project coordinator, and technical problem-solver to the core. With a diverse background spanning heavy construction site management, technical installations, and coordinating large-scale festivals and events for thousands of attendees, I bring the practical versatility, technical adaptability, and hands-on grit required to ensure site operations and facilities run smoothly.",
+  "I am a hands-on fixer, project coordinator, and technical problem-solver to the core from Sweden. With a diverse background spanning heavy construction site management, technical installations, and coordinating large-scale festivals and events for thousands of attendees, I bring the practical versatility, technical adaptability, and hands-on grit required to ensure site operations and facilities run smoothly.",
   "Living locally in the Kouvola municipality (Sippola), I am uniquely positioned to support DayOne\u2019s new Koria data center from day one. I bring years of experience overseeing complex construction sites involving multiple companies, diverse workforces, and various heavy machinery. I am highly skilled in subcontractor negotiation, scheduling, pricing, and soft services management (earthworks, landscaping, property maintenance, and logistics).",
   "My background as an elite athlete fuels my proactive, solutions-oriented mindset. I work efficiently, thrive in fast-paced environments, and bring an infectious positive attitude that elevates those around me. Furthermore, my deep passion for IT and AI engineering guarantees that I easily master modern facility management software and technical infrastructure. If interested, I would be more than happy to demonstrate the custom AI systems, local AI harnesses, and digital platforms I build and host in my spare time.",
 ];
@@ -402,24 +402,24 @@ function FloatingShapes() {
       />
 
       {/* Floating geometric shapes */}
-      {[...Array(6)].map((_, i) => (
+      {[...Array(12)].map((_, i) => (
         <motion.div
           key={i}
           animate={{
-            y: [0, -20 - i * 8, 0],
-            rotate: [0, 180 + i * 30, 360],
+            y: [0, -20 - (i % 6) * 8, 0],
+            rotate: [0, 180 + i * 45, 360],
           }}
           transition={{
-            duration: 12 + i * 3,
+            duration: 10 + i * 2,
             repeat: Infinity,
             ease: "easeInOut",
           }}
-          className="absolute border border-white/5 rounded-lg"
+          className="absolute border border-white/20 bg-white/[0.04] rounded-lg"
           style={{
-            width: `${16 + i * 8}px`,
-            height: `${16 + i * 8}px`,
-            top: `${15 + i * 14}%`,
-            left: `${5 + i * 16}%`,
+            width: `${12 + (i % 6) * 10}px`,
+            height: `${12 + (i % 6) * 10}px`,
+            top: `${5 + i * 8}%`,
+            left: `${i < 6 ? 3 + i * 15 : 8 + (i - 6) * 15}%`,
           }}
         />
       ))}
@@ -730,10 +730,10 @@ export default function Home() {
               animate="visible"
               className="flex flex-wrap gap-3 pt-2"
             >
-              <StatCounter icon={<Trophy className="h-5 w-5" />} end={7} suffix="×" label="National Medals" />
-              <StatCounter icon={<Briefcase className="h-5 w-5" />} end={15} suffix="+" label="Years Experience" />
-              <StatCounter icon={<Target className="h-5 w-5" />} end={100} suffix="+" label="Tech Projects" />
               <StatCounter icon={<Shield className="h-5 w-5" />} end={5} suffix="+" label="Safety Certs" />
+              <StatCounter icon={<Target className="h-5 w-5" />} end={100} suffix="+" label="Tech Projects" />
+              <StatCounter icon={<Briefcase className="h-5 w-5" />} end={15} suffix="+" label="Years Experience" />
+              <StatCounter icon={<Trophy className="h-5 w-5" />} end={7} suffix="×" label="National Medals" />
             </motion.div>
           </motion.div>
         </div>
