@@ -1,6 +1,7 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
+import { motion, useScroll, useTransform, useInView, AnimatePresence } from "framer-motion";
 import {
   Phone,
   Mail,
@@ -18,612 +19,1026 @@ import {
   PartyPopper,
   Star,
   ExternalLink,
+  ArrowRight,
+  Zap,
+  Target,
+  Clock,
+  CheckCircle2,
+  Menu,
+  X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/utils";
 
-/* ─── animation helpers ─── */
+/* ═══════════════════════════════════════════
+   ANIMATION HELPERS
+   ═══════════════════════════════════════════ */
+
 const fadeUp = {
-  hidden: { opacity: 0, y: 24 },
+  hidden: { opacity: 0, y: 30 },
   visible: (i: number) => ({
     opacity: 1,
     y: 0,
-    transition: { delay: i * 0.06, duration: 0.5, ease: "easeOut" },
+    transition: { delay: i * 0.07, duration: 0.6, ease: [0.22, 1, 0.36, 1] },
+  }),
+};
+
+const fadeIn = {
+  hidden: { opacity: 0 },
+  visible: (i: number) => ({
+    opacity: 1,
+    transition: { delay: i * 0.1, duration: 0.5 },
+  }),
+};
+
+const scaleIn = {
+  hidden: { opacity: 0, scale: 0.8 },
+  visible: (i: number) => ({
+    opacity: 1,
+    scale: 1,
+    transition: { delay: i * 0.08, duration: 0.5, ease: [0.22, 1, 0.36, 1] },
   }),
 };
 
 const stagger = {
-  visible: { transition: { staggerChildren: 0.07 } },
+  visible: { transition: { staggerChildren: 0.08 } },
 };
 
-/* ─── data ─── */
+const staggerFast = {
+  visible: { transition: { staggerChildren: 0.04 } },
+};
+
+/* ─── Animated counter hook ─── */
+function useCounter(end: number, duration: number = 2000, startOnView: boolean = true) {
+  const [count, setCount] = useState(0);
+  const ref = useRef<HTMLSpanElement>(null);
+  const isInView = useInView(ref, { once: true, margin: "-50px" });
+  const hasStarted = useRef(false);
+
+  useEffect(() => {
+    if ((!startOnView || isInView) && !hasStarted.current) {
+      hasStarted.current = true;
+      let startTime: number | null = null;
+      const step = (timestamp: number) => {
+        if (!startTime) startTime = timestamp;
+        const progress = Math.min((timestamp - startTime) / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        setCount(Math.round(eased * end));
+        if (progress < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+  }, [end, duration, isInView, startOnView]);
+
+  return { count, ref };
+}
+
+/* ═══════════════════════════════════════════
+   DATA
+   ═══════════════════════════════════════════ */
+
 const contact = {
   name: "Lars-Josef Lindbom",
-  title: "Entreprenör, Arbetsledare & Maskinförare",
-  location: "Sippola, Finland",
+  title: "Building Services Manager / Site Supervisor",
+  location: "Sippola, Kouvola, Finland",
+  locationNote: "Highly local to the Koria project",
   phone: "+46 737 325 656",
   email: "Josef.lindbom@gmail.com",
   born: 1987,
 };
 
-const profile = `Jag är en fixare och problemlösare ut i fingerspetsarna – oavsett om det handlar om tunga maskiner, stora event eller avancerad teknik. Med en bakgrund som elitidrottare på SM-nivå, mångårig erfarenhet inom tung entreprenad samt ett starkt engagemang inom extremsportfilmer och event som Ruffriders, har jag utvecklat en unik förmåga att alltid hitta lösningar där andra ser hinder. På senare tid har jag även kanaliserat mitt starka driv in i AI-teknik, där jag på egen hand bygger system, utvecklar anpassade AI-harnesses och hostar egna lokala modeller hemma. Jag arbetar effektivt, trivs när tempot är högt och har en positiv inställning som smittar av sig på omgivningen. Om intresse finns visar jag mer än gärna upp exempel på de system och projekt jag jobbar på och bygger just nu.`;
+const profileTexts = [
+  "I am a hands-on fixer, project coordinator, and technical problem-solver to the core. With a diverse background spanning heavy construction site management, technical installations, and coordinating large-scale festivals and events for thousands of attendees, I bring the practical versatility, technical adaptability, and hands-on grit required to ensure site operations and facilities run smoothly.",
+  "Living locally in the Kouvola municipality (Sippola), I am uniquely positioned to support DayOne\u2019s new Koria data center from day one. I bring years of experience overseeing complex construction sites involving multiple companies, diverse workforces, and various heavy machinery. I am highly skilled in subcontractor negotiation, scheduling, pricing, and soft services management (earthworks, landscaping, property maintenance, and logistics).",
+  "My background as an elite athlete fuels my proactive, solutions-oriented mindset. I work efficiently, thrive in fast-paced environments, and bring an infectious positive attitude that elevates those around me. Furthermore, my deep passion for IT and AI engineering guarantees that I easily master modern facility management software and technical infrastructure. If interested, I would be more than happy to demonstrate the custom AI systems, local AI harnesses, and digital platforms I build and host in my spare time.",
+];
 
 interface Job {
   duration?: string;
   role: string;
   company: string;
   city?: string;
-  description: string;
+  bullets: string[];
 }
 
 interface Section {
   icon: React.ReactNode;
   title: string;
+  subtitle?: string;
   color: string;
+  borderColor: string;
+  hoverBorder: string;
+  dotColor: string;
   jobs: Job[];
 }
 
 const workSections: Section[] = [
   {
     icon: <Truck className="h-5 w-5" />,
-    title: "Entreprenad & Maskin",
+    title: "Facilities, Site Management & Operations",
+    subtitle: "Construction, infrastructure & heavy machinery leadership",
     color: "bg-amber-500",
+    borderColor: "border-amber-200",
+    hoverBorder: "hover:border-amber-400",
+    dotColor: "bg-amber-400 group-hover:bg-amber-500",
     jobs: [
       {
-        role: "Entreprenör, Arbetsledare & Maskinförare",
+        role: "Entrepreneur & Site Manager",
         company: "Lindboms Schakt",
-        description:
-          "Drivit egna projekt inom mark och anläggning, kört bil-trailer åt Toyota Center, samt räknat på jobb och arbetslett personal. Erfarenhet av lastbilskörning på flera olika arbetsplatser.",
+        bullets: [
+          "Managed large-scale construction sites, coordinating multiple subcontracting companies, diverse workforces, and various types of heavy machinery.",
+          "Handled end-to-end project management for years, including strict time scheduling, project estimations, and pricing.",
+          "Oversaw subcontractor procurement, calculated bids, negotiated contracts, and supervised on-site personnel.",
+          "Managed vendor relations and ensured all operations complied with environmental and municipal regulations.",
+          "Handled logistics and precision transport, including driving car trailers for Toyota Center.",
+        ],
       },
       {
-        role: "Arbetsledare & Maskinist",
+        role: "Site Manager & Operator",
         company: "Nässelgrundet",
         city: "Stockholm",
-        description:
-          "Ansvarat för arbetsledning på plats. Omfattande erfarenhet av precisionsarbete med hjulgrävare.",
+        bullets: [
+          "Supervised daily on-site operations, coordinating multiple teams, heavy machinery operations, safety protocols, and subcontractor scheduling.",
+          "Performed high-precision excavation and site preparation using wheeled excavators.",
+          "Conducted regular risk assessments and safety walkthroughs.",
+        ],
       },
       {
-        role: "Maskinist & Elektriker",
+        role: "Operator, Maintenance & Electrician",
         company: "Vattenfall",
-        description:
-          "Ansvarig för företagets Volvo lastbils-skylift. Kombinerat maskinkörning med tekniskt elarbete och underhåll.",
+        bullets: [
+          "Responsible for the operation and preventative maintenance of the company\u2019s Volvo truck-mounted skylift (cherry picker).",
+          "Combined heavy machinery operation with technical electrical troubleshooting, repairs, and high-safety maintenance tasks.",
+        ],
       },
       {
-        role: "Maskinist / Montör",
+        role: "Site Operator & Installer",
         company: "El-Tel",
         city: "Stockholm",
-        description:
-          "Byggnation och renovering av fiberanläggningar. Lastbilskörning i samband med projektuppdragen.",
+        bullets: [
+          "Constructed and renovated critical fiber optic network infrastructure (similar to data center connectivity).",
+          "Coordinated materials logistics, operated heavy utility machinery, and managed roadside safety protocols.",
+        ],
       },
       {
-        role: "Maskinist & Arbetsledare",
+        role: "Operator & Site Supervisor",
         company: "Eskilstuna Energi",
-        description:
-          "Utfört entreprenadarbete och maskintjänster för energisektorn, inklusive fiberutbyggnad samt arbetsledning av personal på plats.",
+        bullets: [
+          "Supervised personnel on-site, managed excavation works, and coordinated scheduling for regional energy infrastructure.",
+          "Monitored safety compliance and collaborated closely with public utility stakeholders.",
+        ],
       },
       {
-        duration: "5 år",
-        role: "Maskinförare (Inhyrd via Lindboms Schakt)",
+        duration: "5 Years",
+        role: "Subcontracted Operator & Supervisor",
         company: "Gävle Energi",
-        city: "Gävle",
-        description:
-          "Arbetade med kabelgrävning, service på elnätet samt ansvarade för säkerhet, precision och arbetsledning under projekttiden.",
+        city: "via Lindboms Schakt",
+        bullets: [
+          "Contracted to execute high-stakes power grid maintenance and cable excavation.",
+          "Supervised site safety (EBR standards) and coordinated daily task lists to prevent infrastructure downtime.",
+        ],
       },
       {
-        duration: "Studietid",
-        role: "Maskinförare & Allt-i-allo",
+        duration: "During Studies",
+        role: "Industrial Forklift Operator & General Hand",
         company: "Sören Thyr AB",
-        description:
-          "Körning av tunga truckar (upp till 26 ton+) på byggarbetsplatser, rivningar, flyttar och allmän maskinkörning.",
+        bullets: [
+          "Operated heavy industrial forklifts (up to 26+ tons) on complex demolition, relocation, and construction sites.",
+          "Developed an early foundation in heavy equipment maintenance and rigorous jobsite safety compliance.",
+        ],
       },
     ],
   },
   {
     icon: <Monitor className="h-5 w-5" />,
-    title: "IT & Teknik (Hobby)",
+    title: "IT & Technology",
+    subtitle: "Technical systems, AI & automation",
     color: "bg-emerald-500",
+    borderColor: "border-emerald-200",
+    hoverBorder: "hover:border-emerald-400",
+    dotColor: "bg-emerald-400 group-hover:bg-emerald-500",
     jobs: [
       {
-        role: "Programmering & AI-utveckling",
-        company: "Egen regi",
-        description:
-          "Utvecklar system och egna applikationer. Sätter upp AI-miljöer (harnesses), integrerar API:er och hostar/driftar lokala AI-modeller på egen hårdvara hemma. Djup förståelse för logik, systemarkitektur och teknisk problemlösning.",
+        role: "Systems Programming & AI Harness Engineering",
+        company: "Self-directed / Tech Specialist",
+        bullets: [
+          "Created and maintain an active portfolio of over 100 development, hosting, and automation projects on GitHub.",
+          "Design, build, and maintain custom software systems and API integrations as a highly advanced technical hobby.",
+          "Setup custom AI environments (harnesses) and deploy/host local AI models on personal server hardware.",
+          "Exceptional capability to learn, manage, and configure complex facility management software (CAFM) and building automation systems (BAS).",
+        ],
       },
     ],
   },
   {
     icon: <PartyPopper className="h-5 w-5" />,
-    title: "Event, Försäljning & Media",
+    title: "Vendor Management, Logistics & Events",
+    subtitle: "Large-scale event coordination & brand management",
     color: "bg-rose-500",
+    borderColor: "border-rose-200",
+    hoverBorder: "hover:border-rose-400",
+    dotColor: "bg-rose-400 group-hover:bg-rose-500",
     jobs: [
       {
-        role: "Säljare & Eventansvarig",
+        role: "Founder & Project Manager",
+        company: "Own Event, Apparel & Media Businesses",
+        bullets: [
+          "Founded, planned, and managed major extreme sports festivals, competitions, and public events hosting thousands of attendees.",
+          "Coordinated overall event logistics, including subcontractor and vendor procurement, site layouts, crowd safety planning, local permits, and temporary facilities.",
+          "Designed, built, and maintained technical extreme sports facilities (such as downhill mountain bike parks in Hemlingby and Kläppen).",
+        ],
+      },
+      {
+        role: "Event Manager & Brand Representative",
         company: "Rockstar Energy Drink",
-        description:
-          "Försäljning av dryck samt planering och genomförande av event, uppvisningar och krogaktiviteter.",
+        bullets: [
+          "Planned, budgeted, and executed large-scale promotional events, high-impact action-sport shows, and nightlife logistics for crowds of thousands.",
+          "Negotiated vendor agreements, managed equipment hire, coordinated temporary site structures, and monitored safety protocols during high-traffic operations.",
+        ],
       },
       {
-        role: "Grundare & Projektledare",
-        company: "Egna företag (Event, Kläder, Sponsring)",
-        description:
-          "Arrangerar tävlingar och festivaler. Byggnation av extremsportbanor (t.ex. cykelbanor i Hemlingby och Kläppen) samt filmproduktion och redigering.",
-      },
-      {
-        duration: "Löpande",
-        role: "Produktionsassistent",
+        duration: "Ongoing",
+        role: "Production & Logistics Assistant",
         company: "Grimborg Production",
-        description:
-          "Assisterar vid inspelning och logistik för Ruffrider-filmerna.",
+        bullets: [
+          "Manage complex logistics, safety planning, and ground transport for high-risk action sports film productions (Ruffriders).",
+        ],
       },
       {
-        duration: "Tidigare",
-        role: "Servitör",
+        duration: "Previously",
+        role: "High-Tempo Service Staff / Waiter",
         company: "Gamla Grand & Gefle Choklateri",
         city: "Gävle",
-        description: "Servering och kundbemötande i ett högt tempo.",
+        bullets: [
+          "Developed exceptional stakeholder communication and fast-paced client service skills.",
+        ],
       },
     ],
   },
 ];
 
-const education = [
-  {
-    duration: "3 år",
-    program: "Handelsprogrammet",
-    school: "Borgarskolan",
-    city: "Gävle",
-  },
-];
+const education = {
+  program: "Business, Commerce & Administration Program",
+  duration: "3 Years",
+  school: "Borgarskolan",
+  city: "Gävle",
+  description: "Core focus on business management, economics, negotiation, and administration.",
+};
 
-const licenses = [
+const licenseGroups = [
   {
-    category: "Körkort",
-    items: ["B", "BE", "C", "CE (Tung lastbil med släp)"],
-  },
-  {
-    category: "Maskin",
+    category: "Driver\u2019s Licenses",
+    icon: <Truck className="h-4 w-4" />,
     items: [
-      "Grävmaskin- och Lastmaskinsbevis",
-      "Truckkort (26 ton+)",
-      "Skoter- & fyrhjulingskort",
+      { label: "B, BE, C, CE", note: "Heavy truck with trailer \u2013 fully qualified for logistics" },
     ],
   },
   {
-    category: "Licenser",
+    category: "Machinery Permits",
+    icon: <Truck className="h-4 w-4" />,
     items: [
-      "EBR-licens",
-      "Heta Arbeten",
-      "Arlanda-utbildning",
-      "SSG Entre / Säkerhetslicens",
-      "Arbete på väg (Sthlm Stad)",
-      "Säkerhet/Miljö på väg (Vägverket)",
+      { label: "Excavator & Wheel Loader License" },
+      { label: "Heavy Forklift License (26+ tons)" },
+      { label: "Snowmobile & ATV License" },
+    ],
+  },
+  {
+    category: "Safety Compliance",
+    icon: <Shield className="h-4 w-4" />,
+    items: [
+      { label: "EBR Certification", note: "Swedish electrical excavation and utility safety" },
+      { label: "Hot Work Certification", note: "Risk assessment and fire prevention" },
+      { label: "SSG Entre Safety Passport", note: "Industrial and heavy plant environments" },
+      { label: "Arlanda Airport Security Training", note: "Restricted zone security protocol training" },
+      { label: "Safe Work on Road", note: "Stockholm City & Swedish Road Administration" },
     ],
   },
 ];
 
 const sports = [
   {
-    category: "Cykling",
-    achievements: ["4 SM-guld", "2 SM-silver", "1 SM-brons"],
-    disciplines: "MTB, Downhill & 4x",
+    category: "Downhill Mountain Biking",
+    achievements: [
+      { count: 4, label: "Gold" },
+      { count: 2, label: "Silver" },
+      { count: 1, label: "Bronze" },
+    ],
+    context: "National Championship (SM) medals",
+    description: "These achievements established a lifetime discipline, intense focus under pressure, and a proactive, goal-driven mindset.",
   },
   {
-    category: "Alpint",
+    category: "Alpine Skiing",
     achievements: [],
-    disciplines: "Tävlingsåkare från 4 till 15 års ålder",
+    context: "Competitive racer from age 4 to 15",
+    description: "These achievements established a lifetime discipline, intense focus under pressure, and a proactive, goal-driven mindset.",
   },
 ];
 
 const references = [
-  "Lindboms Schakt",
+  "Warner Music",
   "Gävle Energi",
-  "Gävle Festvåning",
-  "Gävle Choklateri",
-  "IKEA",
-  "Jet Pack",
+  "Toyota Center",
+  "Ramirent",
   "Ski Star",
   "Kläppen",
-  "Ramirent",
-  "Toyota Center",
-  "Sören Thyr AB",
-  "Rockstar Energy Drink",
+  "Vattenfall",
   "Red Bull",
   "Monster Energy",
+  "Rockstar Energy Drink",
   "Ruffriders",
 ];
 
-/* ─── components ─── */
+/* ═══════════════════════════════════════════
+   COMPONENTS
+   ═══════════════════════════════════════════ */
 
-function JobCard({
-  job,
-  index,
-}: {
-  job: Job;
-  index: number;
-}) {
+/* ─── Scroll Progress Bar ─── */
+function ScrollProgress() {
+  const { scrollYProgress } = useScroll();
   return (
     <motion.div
-      custom={index}
-      variants={fadeUp}
-      className="group relative pl-6 border-l-2 border-muted hover:border-primary/50 transition-colors"
+      className="fixed top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-amber-500 via-rose-500 to-emerald-500 origin-left z-50"
+      style={{ scaleX: scrollYProgress }}
+    />
+  );
+}
+
+/* ─── Floating shapes for hero ─── */
+function FloatingShapes() {
+  return (
+    <div className="absolute inset-0 overflow-hidden pointer-events-none">
+      {/* Large slow-moving gradient orb */}
+      <motion.div
+        animate={{
+          x: [0, 40, -20, 0],
+          y: [0, -30, 20, 0],
+        }}
+        transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
+        className="absolute -top-20 -right-20 h-[500px] w-[500px] rounded-full bg-blue-500/8 blur-[100px]"
+      />
+      <motion.div
+        animate={{
+          x: [0, -30, 50, 0],
+          y: [0, 40, -10, 0],
+        }}
+        transition={{ duration: 25, repeat: Infinity, ease: "linear" }}
+        className="absolute -bottom-20 -left-20 h-[400px] w-[400px] rounded-full bg-amber-500/8 blur-[100px]"
+      />
+      <motion.div
+        animate={{
+          x: [0, 20, -40, 0],
+          y: [0, 20, -30, 0],
+        }}
+        transition={{ duration: 18, repeat: Infinity, ease: "linear" }}
+        className="absolute top-1/2 left-1/3 h-[300px] w-[300px] rounded-full bg-emerald-500/5 blur-[80px]"
+      />
+
+      {/* Floating geometric shapes */}
+      {[...Array(6)].map((_, i) => (
+        <motion.div
+          key={i}
+          animate={{
+            y: [0, -20 - i * 8, 0],
+            rotate: [0, 180 + i * 30, 360],
+          }}
+          transition={{
+            duration: 12 + i * 3,
+            repeat: Infinity,
+            ease: "easeInOut",
+          }}
+          className="absolute border border-white/5 rounded-lg"
+          style={{
+            width: `${16 + i * 8}px`,
+            height: `${16 + i * 8}px`,
+            top: `${15 + i * 14}%`,
+            left: `${5 + i * 16}%`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/* ─── Stat Counter Card ─── */
+function StatCounter({ icon, end, suffix, label }: { icon: React.ReactNode; end: number; suffix?: string; label: string }) {
+  const { count, ref } = useCounter(end, 1800);
+  return (
+    <motion.div
+      variants={scaleIn}
+      custom={0}
+      className="flex items-center gap-2.5 bg-white/[0.07] backdrop-blur-sm border border-white/[0.08] rounded-xl px-4 py-2.5 hover:bg-white/[0.12] hover:border-white/[0.15] transition-all duration-300 cursor-default"
     >
-      <div className="absolute left-[-5px] top-2 h-2.5 w-2.5 rounded-full bg-muted group-hover:bg-primary transition-colors" />
-      <div className="flex flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <h4 className="font-semibold text-foreground">{job.role}</h4>
-          {job.duration && (
-            <Badge variant="secondary" className="text-xs font-normal">
-              {job.duration}
-            </Badge>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-          <Briefcase className="h-3.5 w-3.5" />
-          <span>{job.company}</span>
-          {job.city && (
-            <>
-              <ChevronRight className="h-3 w-3" />
-              <MapPin className="h-3.5 w-3.5" />
-              <span>{job.city}</span>
-            </>
-          )}
-        </div>
-        <p className="text-sm text-muted-foreground leading-relaxed mt-1">
-          {job.description}
-        </p>
-      </div>
+      <span className="text-amber-400">{icon}</span>
+      <span ref={ref} className="text-lg font-bold tabular-nums">
+        {count}{suffix}
+      </span>
+      <span className="text-sm text-slate-300 hidden sm:inline">{label}</span>
     </motion.div>
   );
 }
 
-function WorkSection({ section, index }: { section: Section; index: number }) {
+/* ─── Section Heading ─── */
+function SectionHeading({ icon, color, title }: { icon: React.ReactNode; color: string; title: string }) {
   return (
-    <motion.section
-      custom={index}
-      variants={fadeUp}
-      className="space-y-5"
-    >
-      <div className="flex items-center gap-3">
-        <div
-          className={`flex items-center justify-center h-9 w-9 rounded-lg text-white ${section.color}`}
-        >
-          {section.icon}
-        </div>
-        <h3 className="text-xl font-bold text-foreground">{section.title}</h3>
-      </div>
+    <motion.div variants={fadeUp} custom={0} className="flex items-center gap-3">
       <motion.div
-        variants={stagger}
-        initial="hidden"
-        whileInView="visible"
-        viewport={{ once: true, margin: "-40px" }}
-        className="space-y-5"
+        whileHover={{ scale: 1.1, rotate: 5 }}
+        className={cn("flex items-center justify-center h-10 w-10 rounded-xl text-white shadow-lg", color)}
       >
-        {section.jobs.map((job, j) => (
-          <JobCard key={`${section.title}-${j}`} job={job} index={j} />
-        ))}
+        {icon}
       </motion.div>
-    </motion.section>
+      <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">{title}</h2>
+    </motion.div>
   );
 }
 
-/* ─── main page ─── */
-export default function Home() {
+/* ─── Job Card (expandable) ─── */
+function JobCard({ job, index, borderColor, hoverBorder, dotColor }: { job: Job; index: number; borderColor: string; hoverBorder: string; dotColor: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
+
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* ─── HERO HEADER ─── */}
-      <header className="relative overflow-hidden bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white">
-        {/* decorative background pattern */}
-        <div className="absolute inset-0 opacity-[0.04]">
+    <motion.div
+      custom={index}
+      variants={fadeUp}
+      className={cn(
+        "group relative pl-7 border-l-2 rounded-r-lg transition-all duration-300",
+        borderColor, hoverBorder
+      )}
+      onMouseEnter={() => !isMobile && setExpanded(true)}
+      onMouseLeave={() => !isMobile && setExpanded(false)}
+    >
+      {/* Animated pulsing dot */}
+      <motion.div
+        animate={{ scale: [1, 1.3, 1] }}
+        transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+        className={cn("absolute left-[-6px] top-2.5 h-3 w-3 rounded-full ring-4 ring-background", dotColor)}
+      />
+
+      <Card className="border-none shadow-none hover:shadow-md bg-transparent group-hover:bg-card/50 transition-all duration-300">
+        <CardContent className="p-4 sm:p-5">
+          <div className="flex flex-col gap-2">
+            {/* Header row */}
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="flex flex-col gap-1">
+                <h4 className="font-bold text-foreground text-base leading-snug">{job.role}</h4>
+                <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+                  <Briefcase className="h-3.5 w-3.5" />
+                  <span className="font-medium">{job.company}</span>
+                  {job.city && (
+                    <>
+                      <ChevronRight className="h-3 w-3" />
+                      <MapPin className="h-3.5 w-3.5" />
+                      <span>{job.city}</span>
+                    </>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {job.duration && (
+                  <Badge variant="secondary" className="text-xs font-medium whitespace-nowrap">
+                    <Clock className="h-3 w-3 mr-1" />
+                    {job.duration}
+                  </Badge>
+                )}
+                {/* Mobile expand button */}
+                <button
+                  onClick={() => setExpanded(!expanded)}
+                  className="sm:hidden p-1 rounded-md hover:bg-muted transition-colors"
+                >
+                  <ChevronRight className={cn("h-4 w-4 transition-transform", expanded && "rotate-90")} />
+                </button>
+              </div>
+            </div>
+
+            {/* Bullet points */}
+            <AnimatePresence>
+              {(expanded || isMobile) && (
+                <motion.ul
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.3, ease: "easeOut" }}
+                  className="space-y-2 overflow-hidden"
+                >
+                  {job.bullets.map((bullet, b) => (
+                    <motion.li
+                      key={b}
+                      initial={{ opacity: 0, x: -10 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: b * 0.05 }}
+                      className="flex items-start gap-2 text-sm text-muted-foreground leading-relaxed"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5 mt-0.5 shrink-0 text-emerald-500/70" />
+                      <span>{bullet}</span>
+                    </motion.li>
+                  ))}
+                </motion.ul>
+              )}
+            </AnimatePresence>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}
+
+/* ─── Mobile Nav ─── */
+function MobileNav() {
+  const [open, setOpen] = useState(false);
+  const navItems = [
+    { label: "Profile", href: "#profile" },
+    { label: "Experience", href: "#experience" },
+    { label: "Education", href: "#education" },
+    { label: "Licenses", href: "#licenses" },
+    { label: "Sports", href: "#sports" },
+    { label: "References", href: "#references" },
+  ];
+
+  return (
+    <div className="lg:hidden fixed bottom-6 right-6 z-40">
+      <motion.button
+        whileHover={{ scale: 1.05 }}
+        whileTap={{ scale: 0.95 }}
+        onClick={() => setOpen(!open)}
+        className="h-12 w-12 rounded-full bg-foreground text-background shadow-xl flex items-center justify-center"
+      >
+        {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+      </motion.button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: 20, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 20, scale: 0.9 }}
+            transition={{ duration: 0.2 }}
+            className="absolute bottom-14 right-0 bg-card border rounded-xl shadow-xl p-2 min-w-[180px]"
+          >
+            {navItems.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2 px-3 py-2 text-sm rounded-lg hover:bg-muted transition-colors"
+              >
+                <ArrowRight className="h-3.5 w-3.5" />
+                {item.label}
+              </a>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════
+   MAIN PAGE
+   ═══════════════════════════════════════════ */
+export default function Home() {
+  const heroRef = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+  });
+  const heroY = useTransform(scrollYProgress, [0, 1], [0, 150]);
+  const heroOpacity = useTransform(scrollYProgress, [0, 0.8], [1, 0]);
+
+  return (
+    <div className="min-h-screen flex flex-col bg-background">
+      <ScrollProgress />
+      <MobileNav />
+
+      {/* ═══════ HERO HEADER ═══════ */}
+      <motion.header
+        ref={heroRef}
+        style={{ y: heroY, opacity: heroOpacity }}
+        className="relative overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white"
+      >
+        <FloatingShapes />
+
+        {/* Subtle grid pattern */}
+        <div className="absolute inset-0 opacity-[0.03]">
           <div
             className="absolute inset-0"
             style={{
               backgroundImage:
-                "radial-gradient(circle at 1px 1px, white 1px, transparent 0)",
-              backgroundSize: "32px 32px",
+                "linear-gradient(rgba(255,255,255,.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.1) 1px, transparent 1px)",
+              backgroundSize: "60px 60px",
             }}
           />
         </div>
-        {/* gradient orbs */}
-        <div className="absolute -top-32 -right-32 h-96 w-96 rounded-full bg-blue-500/10 blur-3xl" />
-        <div className="absolute -bottom-32 -left-32 h-96 w-96 rounded-full bg-amber-500/10 blur-3xl" />
 
-        <div className="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
+        <div className="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-20 sm:py-28 lg:py-32">
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-            className="flex flex-col gap-6"
+            initial="hidden"
+            animate="visible"
+            variants={stagger}
+            className="flex flex-col gap-7"
           >
-            <div className="space-y-2">
-              <motion.h1
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.1, duration: 0.5 }}
-                className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight"
-              >
-                {contact.name}
-              </motion.h1>
-              <motion.p
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.2, duration: 0.5 }}
-                className="text-lg sm:text-xl text-blue-300 font-medium"
-              >
-                {contact.title}
-              </motion.p>
-            </div>
-
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.4, duration: 0.5 }}
-              className="flex flex-wrap gap-3 sm:gap-4 text-sm sm:text-base"
+            {/* Name with gradient text */}
+            <motion.h1
+              variants={fadeUp}
+              custom={0}
+              className="text-4xl sm:text-5xl lg:text-6xl xl:text-7xl font-black tracking-tight bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent"
             >
-              <a
-                href={`tel:${contact.phone.replace(/\s/g, "")}`}
-                className="flex items-center gap-2 text-slate-300 hover:text-white transition-colors"
-              >
-                <Phone className="h-4 w-4" />
-                <span>{contact.phone}</span>
-              </a>
-              <a
-                href={`mailto:${contact.email}`}
-                className="flex items-center gap-2 text-slate-300 hover:text-white transition-colors"
-              >
-                <Mail className="h-4 w-4" />
-                <span>{contact.email}</span>
-              </a>
-              <span className="flex items-center gap-2 text-slate-300">
-                <MapPin className="h-4 w-4" />
-                <span>{contact.location}</span>
-              </span>
-              <span className="flex items-center gap-2 text-slate-300">
-                <Calendar className="h-4 w-4" />
-                <span>Född {contact.born}</span>
-              </span>
+              {contact.name}
+            </motion.h1>
+
+            {/* Title with animated underline */}
+            <motion.div variants={fadeUp} custom={1} className="relative">
+              <p className="text-lg sm:text-xl lg:text-2xl font-semibold text-amber-400">
+                {contact.title}
+              </p>
+              <motion.div
+                initial={{ scaleX: 0 }}
+                animate={{ scaleX: 1 }}
+                transition={{ delay: 0.8, duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+                className="mt-1 h-0.5 bg-gradient-to-r from-amber-500 via-rose-500 to-emerald-500 rounded-full origin-left"
+              />
             </motion.div>
 
-            {/* quick stats */}
+            {/* Contact info */}
             <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.55, duration: 0.5 }}
-              className="flex flex-wrap gap-4 pt-2"
+              variants={staggerFast}
+              initial="hidden"
+              animate="visible"
+              className="flex flex-wrap gap-x-5 gap-y-2.5 text-sm sm:text-base"
             >
               {[
-                { icon: <Trophy className="h-4 w-4" />, label: "7 SM-medaljer" },
-                { icon: <Briefcase className="h-4 w-4" />, label: "15+ års erfarenhet" },
-                { icon: <Truck className="h-4 w-4" />, label: "CE Körkort" },
-                { icon: <Shield className="h-4 w-4" />, label: "6+ Licenser" },
-              ].map((stat) => (
-                <div
-                  key={stat.label}
-                  className="flex items-center gap-1.5 bg-white/10 backdrop-blur-sm rounded-full px-3 py-1.5 text-xs sm:text-sm"
+                {
+                  icon: <Phone className="h-4 w-4" />,
+                  text: contact.phone,
+                  href: `tel:${contact.phone.replace(/\s/g, "")}`,
+                },
+                {
+                  icon: <Mail className="h-4 w-4" />,
+                  text: contact.email,
+                  href: `mailto:${contact.email}`,
+                },
+                {
+                  icon: <MapPin className="h-4 w-4" />,
+                  text: contact.location,
+                },
+                {
+                  icon: <Calendar className="h-4 w-4" />,
+                  text: `Born ${contact.born}`,
+                },
+              ].map((item) => (
+                <motion.a
+                  key={item.text}
+                  variants={fadeIn}
+                  custom={0}
+                  href={item.href || undefined}
+                  className="flex items-center gap-2 text-slate-300 hover:text-white transition-colors duration-200 group"
                 >
-                  {stat.icon}
-                  <span>{stat.label}</span>
-                </div>
+                  <span className="group-hover:scale-110 transition-transform duration-200">{item.icon}</span>
+                  <span>{item.text}</span>
+                </motion.a>
               ))}
+            </motion.div>
+
+            {/* Location note badge */}
+            <motion.div variants={fadeUp} custom={2}>
+              <div className="inline-flex items-center gap-2 bg-emerald-500/15 border border-emerald-500/25 text-emerald-300 rounded-full px-4 py-1.5 text-sm">
+                <Zap className="h-3.5 w-3.5" />
+                <span>{contact.locationNote}</span>
+              </div>
+            </motion.div>
+
+            {/* Stats */}
+            <motion.div
+              variants={stagger}
+              initial="hidden"
+              animate="visible"
+              className="flex flex-wrap gap-3 pt-2"
+            >
+              <StatCounter icon={<Trophy className="h-5 w-5" />} end={7} suffix="×" label="National Medals" />
+              <StatCounter icon={<Briefcase className="h-5 w-5" />} end={15} suffix="+" label="Years Experience" />
+              <StatCounter icon={<Target className="h-5 w-5" />} end={100} suffix="+" label="Tech Projects" />
+              <StatCounter icon={<Shield className="h-5 w-5" />} end={5} suffix="+" label="Safety Certs" />
             </motion.div>
           </motion.div>
         </div>
-      </header>
 
-      {/* ─── MAIN CONTENT ─── */}
+        {/* Bottom gradient fade */}
+        <div className="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-background to-transparent" />
+      </motion.header>
+
+      {/* ═══════ MAIN CONTENT ═══════ */}
       <main className="flex-1 max-w-4xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
-        <motion.div
-          variants={stagger}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: "-60px" }}
-          className="space-y-12 sm:space-y-16"
-        >
-          {/* ── PROFILE ── */}
-          <motion.section custom={0} variants={fadeUp}>
-            <div className="flex items-center gap-3 mb-4">
-              <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-blue-500 text-white">
-                <Users className="h-5 w-5" />
-              </div>
-              <h2 className="text-2xl font-bold">Profil</h2>
-            </div>
-            <Card className="border-none shadow-sm bg-muted/40">
-              <CardContent className="p-5 sm:p-6">
-                <p className="text-muted-foreground leading-relaxed text-[15px]">
-                  {profile}
-                </p>
-              </CardContent>
-            </Card>
-          </motion.section>
+        <div className="space-y-14 sm:space-y-20">
 
-          <Separator className="bg-border" />
+          {/* ── PROFILE ── */}
+          <section id="profile">
+            <motion.div
+              variants={stagger}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, margin: "-60px" }}
+              className="space-y-5"
+            >
+              <SectionHeading icon={<Users className="h-5 w-5" />} color="bg-blue-500" title="Profile" />
+
+              <motion.div variants={fadeUp} custom={1} className="space-y-4">
+                {profileTexts.map((para, i) => (
+                  <motion.div
+                    key={i}
+                    variants={fadeUp}
+                    custom={i + 1}
+                    className="relative group"
+                  >
+                    <Card className="border-none shadow-sm bg-muted/30 hover:bg-muted/50 hover:shadow-md transition-all duration-300">
+                      <CardContent className="p-5 sm:p-6">
+                        <p className="text-muted-foreground leading-[1.8] text-[15px]">{para}</p>
+                      </CardContent>
+                    </Card>
+                  </motion.div>
+                ))}
+              </motion.div>
+            </motion.div>
+          </section>
 
           {/* ── WORK EXPERIENCE ── */}
-          <div className="space-y-12">
-            <motion.div custom={1} variants={fadeUp}>
-              <div className="flex items-center gap-3 mb-2">
-                <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-slate-700 text-white">
-                  <Briefcase className="h-5 w-5" />
-                </div>
-                <h2 className="text-2xl font-bold">Arbetslivserfarenhet</h2>
-              </div>
+          <section id="experience">
+            <motion.div
+              variants={stagger}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, margin: "-60px" }}
+              className="space-y-10"
+            >
+              <SectionHeading icon={<Briefcase className="h-5 w-5" />} color="bg-slate-700" title="Work Experience" />
+
+              {workSections.map((section, i) => (
+                <motion.div key={section.title} className="space-y-5">
+                  {/* Sub-section header */}
+                  <motion.div variants={fadeUp} custom={i} className="flex flex-col gap-1">
+                    <div className="flex items-center gap-3">
+                      <motion.div
+                        whileHover={{ scale: 1.1, rotate: 5 }}
+                        className={cn("flex items-center justify-center h-8 w-8 rounded-lg text-white shadow-md", section.color)}
+                      >
+                        {section.icon}
+                      </motion.div>
+                      <h3 className="text-xl font-bold">{section.title}</h3>
+                    </div>
+                    {section.subtitle && (
+                      <p className="text-sm text-muted-foreground ml-11">{section.subtitle}</p>
+                    )}
+                  </motion.div>
+
+                  {/* Job cards */}
+                  <motion.div
+                    variants={stagger}
+                    initial="hidden"
+                    whileInView="visible"
+                    viewport={{ once: true, margin: "-40px" }}
+                    className="space-y-4"
+                  >
+                    {section.jobs.map((job, j) => (
+                      <JobCard
+                        key={`${section.title}-${j}`}
+                        job={job}
+                        index={j}
+                        borderColor={section.borderColor}
+                        hoverBorder={section.hoverBorder}
+                        dotColor={section.dotColor}
+                      />
+                    ))}
+                  </motion.div>
+                </motion.div>
+              ))}
             </motion.div>
-
-            {workSections.map((section, i) => (
-              <WorkSection key={section.title} section={section} index={i + 2} />
-            ))}
-          </div>
-
-          <Separator className="bg-border" />
+          </section>
 
           {/* ── EDUCATION ── */}
-          <motion.section custom={5} variants={fadeUp} className="space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-violet-500 text-white">
-                <GraduationCap className="h-5 w-5" />
-              </div>
-              <h2 className="text-2xl font-bold">Utbildning</h2>
-            </div>
-            {education.map((edu, i) => (
-              <motion.div
-                key={i}
-                custom={i}
-                variants={fadeUp}
-                className="group relative pl-6 border-l-2 border-muted hover:border-violet-500/50 transition-colors"
-              >
-                <div className="absolute left-[-5px] top-2 h-2.5 w-2.5 rounded-full bg-muted group-hover:bg-violet-500 transition-colors" />
-                <div className="flex flex-col gap-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h4 className="font-semibold">{edu.program}</h4>
-                    <Badge variant="secondary" className="text-xs font-normal">
-                      {edu.duration}
-                    </Badge>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-                    <GraduationCap className="h-3.5 w-3.5" />
-                    <span>{edu.school}</span>
-                    <ChevronRight className="h-3 w-3" />
-                    <MapPin className="h-3.5 w-3.5" />
-                    <span>{edu.city}</span>
-                  </div>
-                </div>
-              </motion.div>
-            ))}
-          </motion.section>
+          <section id="education">
+            <motion.div
+              variants={stagger}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, margin: "-60px" }}
+              className="space-y-5"
+            >
+              <SectionHeading icon={<GraduationCap className="h-5 w-5" />} color="bg-violet-500" title="Education" />
 
-          <Separator className="bg-border" />
+              <motion.div
+                custom={1}
+                variants={fadeUp}
+                className="group relative pl-7 border-l-2 border-violet-200 hover:border-violet-400 transition-all duration-300 rounded-r-lg"
+              >
+                <motion.div
+                  animate={{ scale: [1, 1.3, 1] }}
+                  transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+                  className="absolute left-[-6px] top-3 h-3 w-3 rounded-full bg-violet-400 group-hover:bg-violet-500 ring-4 ring-background"
+                />
+                <Card className="border-none shadow-none hover:shadow-md bg-transparent group-hover:bg-card/50 transition-all duration-300">
+                  <CardContent className="p-4 sm:p-5 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h4 className="font-bold text-base">{education.program}</h4>
+                      <Badge variant="secondary" className="text-xs font-medium">
+                        <Clock className="h-3 w-3 mr-1" />
+                        {education.duration}
+                      </Badge>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+                      <GraduationCap className="h-3.5 w-3.5" />
+                      <span className="font-medium">{education.school}</span>
+                      <ChevronRight className="h-3 w-3" />
+                      <MapPin className="h-3.5 w-3.5" />
+                      <span>{education.city}</span>
+                    </div>
+                    <p className="text-sm text-muted-foreground leading-relaxed">{education.description}</p>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            </motion.div>
+          </section>
 
           {/* ── LICENSES ── */}
-          <motion.section custom={6} variants={fadeUp} className="space-y-5">
-            <div className="flex items-center gap-3">
-              <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-teal-500 text-white">
-                <Shield className="h-5 w-5" />
+          <section id="licenses">
+            <motion.div
+              variants={stagger}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, margin: "-60px" }}
+              className="space-y-6"
+            >
+              <SectionHeading icon={<Shield className="h-5 w-5" />} color="bg-teal-500" title="Licenses & Certifications" />
+
+              <div className="grid gap-5 sm:grid-cols-3">
+                {licenseGroups.map((group, gi) => (
+                  <motion.div key={group.category} custom={gi + 1} variants={fadeUp}>
+                    <Card className="border-none shadow-sm bg-muted/30 hover:bg-muted/50 hover:shadow-md hover:-translate-y-1 transition-all duration-300 h-full">
+                      <CardContent className="p-5 space-y-3.5">
+                        <div className="flex items-center gap-2 text-teal-600">
+                          {group.icon}
+                          <h4 className="font-bold text-sm">{group.category}</h4>
+                        </div>
+                        <ul className="space-y-2">
+                          {group.items.map((item, ii) => (
+                            <motion.li
+                              key={ii}
+                              whileHover={{ x: 4 }}
+                              className="flex items-start gap-2 text-sm text-muted-foreground transition-transform duration-200"
+                            >
+                              <ChevronRight className="h-3.5 w-3.5 mt-0.5 shrink-0 text-teal-500" />
+                              <span>
+                                {item.label}
+                                {item.note && (
+                                  <span className="text-xs text-muted-foreground/70 block mt-0.5">{item.note}</span>
+                                )}
+                              </span>
+                            </motion.li>
+                          ))}
+                        </ul>
+                      </CardContent>
+                    </Card>
+                  </motion.div>
+                ))}
               </div>
-              <h2 className="text-2xl font-bold">Körkort & Licenser</h2>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-3">
-              {licenses.map((group) => (
-                <Card
-                  key={group.category}
-                  className="border-none shadow-sm bg-muted/40"
-                >
-                  <CardContent className="p-4 sm:p-5 space-y-3">
-                    <h4 className="font-semibold text-sm">{group.category}</h4>
-                    <ul className="space-y-1.5">
-                      {group.items.map((item) => (
-                        <li
-                          key={item}
-                          className="flex items-start gap-2 text-sm text-muted-foreground"
-                        >
-                          <ChevronRight className="h-3.5 w-3.5 mt-0.5 shrink-0 text-teal-500" />
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </motion.section>
+            </motion.div>
+          </section>
 
-          <Separator className="bg-border" />
+          {/* ── ATHLETIC ACHIEVEMENTS ── */}
+          <section id="sports">
+            <motion.div
+              variants={stagger}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, margin: "-60px" }}
+              className="space-y-6"
+            >
+              <SectionHeading icon={<Trophy className="h-5 w-5" />} color="bg-orange-500" title="Athletic Achievements" />
 
-          {/* ── SPORTS ── */}
-          <motion.section custom={7} variants={fadeUp} className="space-y-5">
-            <div className="flex items-center gap-3">
-              <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-orange-500 text-white">
-                <Trophy className="h-5 w-5" />
+              <div className="space-y-5">
+                {sports.map((sport, si) => (
+                  <motion.div key={sport.category} custom={si + 1} variants={fadeUp}>
+                    <Card className="border-none shadow-sm bg-muted/30 hover:bg-muted/50 hover:shadow-md transition-all duration-300 overflow-hidden">
+                      <CardContent className="p-5 sm:p-6 space-y-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                          <h4 className="font-bold text-base">{sport.category}</h4>
+                          <p className="text-sm text-muted-foreground italic">{sport.context}</p>
+                        </div>
+
+                        {sport.achievements.length > 0 && (
+                          <div className="flex flex-wrap gap-3">
+                            {sport.achievements.map((a, ai) => {
+                              const colors = [
+                                "bg-amber-100 text-amber-800 border-amber-300",
+                                "bg-slate-100 text-slate-700 border-slate-300",
+                                "bg-orange-100 text-orange-800 border-orange-300",
+                              ];
+                              return (
+                                <motion.div
+                                  key={ai}
+                                  whileHover={{ scale: 1.05, y: -2 }}
+                                  className={cn(
+                                    "flex items-center gap-2 rounded-lg px-4 py-2 border text-sm font-bold",
+                                    colors[ai]
+                                  )}
+                                >
+                                  <Award className="h-4 w-4" />
+                                  <span className="text-lg">{a.count}</span>
+                                  <span>{a.label}</span>
+                                </motion.div>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        <p className="text-sm text-muted-foreground leading-relaxed">{sport.description}</p>
+                      </CardContent>
+                    </Card>
+                  </motion.div>
+                ))}
               </div>
-              <h2 className="text-2xl font-bold">Idrottsliga Meriter</h2>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {sports.map((sport) => (
-                <Card
-                  key={sport.category}
-                  className="border-none shadow-sm bg-muted/40"
-                >
-                  <CardContent className="p-4 sm:p-5 space-y-3">
-                    <h4 className="font-semibold text-sm">{sport.category}</h4>
-                    {sport.achievements.length > 0 ? (
-                      <div className="flex flex-wrap gap-2">
-                        {sport.achievements.map((a) => (
-                          <Badge
-                            key={a}
-                            className="bg-orange-100 text-orange-800 hover:bg-orange-100 border-orange-200"
-                          >
-                            <Award className="h-3 w-3 mr-1" />
-                            {a}
-                          </Badge>
-                        ))}
-                      </div>
-                    ) : null}
-                    <p className="text-sm text-muted-foreground">
-                      {sport.disciplines}
-                    </p>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </motion.section>
-
-          <Separator className="bg-border" />
+            </motion.div>
+          </section>
 
           {/* ── REFERENCES ── */}
-          <motion.section custom={8} variants={fadeUp} className="space-y-5">
-            <div className="flex items-center gap-3">
-              <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-cyan-500 text-white">
-                <Star className="h-5 w-5" />
-              </div>
-              <h2 className="text-2xl font-bold">
-                Samarbetspartners & Referenser
-              </h2>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {references.map((ref) => (
-                <Badge
-                  key={ref}
-                  variant="outline"
-                  className="py-1.5 px-3 text-sm font-normal"
-                >
-                  {ref}
-                </Badge>
-              ))}
-            </div>
-            <p className="text-sm text-muted-foreground italic">
-              Referenser lämnas gärna vid förfrågan.
-            </p>
-          </motion.section>
-        </motion.div>
+          <section id="references">
+            <motion.div
+              variants={stagger}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, margin: "-60px" }}
+              className="space-y-6"
+            >
+              <SectionHeading icon={<Star className="h-5 w-5" />} color="bg-cyan-500" title="References & Partners" />
+
+              <motion.div
+                custom={1}
+                variants={fadeUp}
+                className="space-y-4"
+              >
+                <p className="text-sm text-muted-foreground">
+                  References are gladly provided upon request. Throughout my career, I have successfully executed
+                  projects and managed vendor agreements alongside partners such as:
+                </p>
+                <div className="flex flex-wrap gap-2.5">
+                  {references.map((ref, ri) => (
+                    <motion.div
+                      key={ref}
+                      whileHover={{ scale: 1.05, y: -2 }}
+                      whileTap={{ scale: 0.95 }}
+                      initial={{ opacity: 0, scale: 0.8 }}
+                      whileInView={{ opacity: 1, scale: 1 }}
+                      viewport={{ once: true }}
+                      transition={{ delay: ri * 0.04, duration: 0.3 }}
+                    >
+                      <Badge
+                        variant="outline"
+                        className="py-2 px-3.5 text-sm font-medium hover:bg-muted transition-colors cursor-default"
+                      >
+                        {ref}
+                      </Badge>
+                    </motion.div>
+                  ))}
+                </div>
+              </motion.div>
+            </motion.div>
+          </section>
+
+        </div>
       </main>
 
-      {/* ─── FOOTER ─── */}
-      <footer className="border-t bg-muted/30 mt-auto">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-muted-foreground">
-          <span>
+      {/* ═══════ FOOTER ═══════ */}
+      <footer className="border-t bg-muted/20 mt-auto">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="text-sm text-muted-foreground">
             &copy; {new Date().getFullYear()} {contact.name}
-          </span>
-          <div className="flex items-center gap-4">
-            <a
+          </div>
+          <div className="flex items-center gap-5">
+            <motion.a
+              whileHover={{ scale: 1.1 }}
               href={`mailto:${contact.email}`}
-              className="hover:text-foreground transition-colors"
+              className="text-muted-foreground hover:text-foreground transition-colors"
+              aria-label="Email"
             >
               <Mail className="h-4 w-4" />
-            </a>
-            <a
+            </motion.a>
+            <motion.a
+              whileHover={{ scale: 1.1 }}
               href={`tel:${contact.phone.replace(/\s/g, "")}`}
-              className="hover:text-foreground transition-colors"
+              className="text-muted-foreground hover:text-foreground transition-colors"
+              aria-label="Phone"
             >
               <Phone className="h-4 w-4" />
-            </a>
-            <a
+            </motion.a>
+            <motion.a
+              whileHover={{ scale: 1.1 }}
               href="https://www.ruffriders.se"
               target="_blank"
               rel="noopener noreferrer"
-              className="hover:text-foreground transition-colors inline-flex items-center gap-1"
+              className="text-muted-foreground hover:text-foreground transition-colors inline-flex items-center gap-1 text-xs"
             >
-              <span className="text-xs">Ruffriders</span>
+              <span>Ruffriders</span>
               <ExternalLink className="h-3 w-3" />
-            </a>
+            </motion.a>
           </div>
         </div>
       </footer>

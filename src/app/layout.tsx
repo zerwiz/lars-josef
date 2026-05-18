@@ -14,24 +14,27 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Lars-Josef Lindbom — CV",
+  title: "Lars-Josef Lindbom — Building Services Manager",
   description:
-    "Entreprenör, Arbetsledare & Maskinförare. Professionell CV för Lars-Josef Lindbom från Sippola, Finland.",
+    "Building Services Manager / Site Supervisor. Professional CV for Lars-Josef Lindbom — hands-on fixer, project coordinator, and technical problem-solver based in Sippola, Kouvola, Finland.",
   keywords: [
     "Lars-Josef Lindbom",
     "CV",
-    "Entreprenör",
-    "Arbetsledare",
-    "Maskinförare",
+    "Building Services Manager",
+    "Site Supervisor",
+    "Construction Management",
+    "Data Center Facilities",
+    "Kouvola",
+    "Finland",
   ],
   authors: [{ name: "Lars-Josef Lindbom" }],
   icons: {
     icon: "https://z-cdn.chatglm.cn/z-ai/static/logo.svg",
   },
   openGraph: {
-    title: "Lars-Josef Lindbom — CV",
+    title: "Lars-Josef Lindbom — Building Services Manager / Site Supervisor",
     description:
-      "Entreprenör, Arbetsledare & Maskinförare. Professionell CV.",
+      "Professional CV — hands-on fixer, project coordinator, and technical problem-solver.",
     type: "website",
   },
 };
@@ -42,7 +45,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="sv" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground`}
       >
