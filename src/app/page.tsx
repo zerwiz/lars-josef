@@ -30,6 +30,12 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import {
+  Dialog,
+  DialogContent,
+  DialogTrigger,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 /* ═══════════════════════════════════════════
@@ -337,17 +343,17 @@ const sports = [
 ];
 
 const references = [
-  "Warner Music",
-  "Gävle Energi",
-  "Toyota Center",
-  "Ramirent",
-  "Ski Star",
-  "Kläppen",
-  "Vattenfall",
-  "Red Bull",
-  "Monster Energy",
-  "Rockstar Energy Drink",
-  "Ruffriders",
+  { name: "Warner Music", url: "https://www.warnermusic.com" },
+  { name: "Gävle Energi", url: "https://www.gavleenergi.se" },
+  { name: "Toyota Center", url: "https://www.toyotacenter.se" },
+  { name: "Ramirent", url: "https://www.ramirent.se" },
+  { name: "Ski Star", url: "https://www.skistar.com" },
+  { name: "Kläppen", url: "https://www.klappen.se" },
+  { name: "Vattenfall", url: "https://www.vattenfall.com" },
+  { name: "Red Bull", url: "https://www.redbull.com" },
+  { name: "Monster Energy", url: "https://www.monsterenergy.com" },
+  { name: "Rockstar Energy Drink", url: "https://www.rockstarenergy.com" },
+  { name: "Ruffriders", url: "modal" },
 ];
 
 /* ═══════════════════════════════════════════
@@ -423,7 +429,7 @@ function FloatingShapes() {
 
 /* ─── Stat Counter Card ─── */
 function StatCounter({ icon, end, suffix, label }: { icon: React.ReactNode; end: number; suffix?: string; label: string }) {
-  const { count, ref } = useCounter(end, 1800);
+  const { count, ref } = useCounter(end, 3500);
   return (
     <motion.div
       variants={scaleIn}
@@ -434,7 +440,7 @@ function StatCounter({ icon, end, suffix, label }: { icon: React.ReactNode; end:
       <span ref={ref} className="text-lg font-bold tabular-nums">
         {count}{suffix}
       </span>
-      <span className="text-sm text-slate-300 hidden sm:inline">{label}</span>
+      <span className="text-sm text-slate-300">{label}</span>
     </motion.div>
   );
 }
@@ -515,20 +521,20 @@ function JobCard({ job, index, borderColor, hoverBorder, dotColor }: { job: Job;
 
             {/* Bullet points */}
             <AnimatePresence>
-              {(expanded || isMobile) && (
+              {expanded && (
                 <motion.ul
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: "auto" }}
                   exit={{ opacity: 0, height: 0 }}
-                  transition={{ duration: 0.3, ease: "easeOut" }}
+                  transition={{ type: "spring", stiffness: 400, damping: 30, mass: 0.8 }}
                   className="space-y-2 overflow-hidden"
                 >
                   {job.bullets.map((bullet, b) => (
                     <motion.li
                       key={b}
-                      initial={{ opacity: 0, x: -10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: b * 0.05 }}
+                      initial={{ opacity: 0, x: -12, scale: 0.95 }}
+                      animate={{ opacity: 1, x: 0, scale: 1 }}
+                      transition={{ delay: b * 0.06, type: "spring", stiffness: 500, damping: 25 }}
                       className="flex items-start gap-2 text-sm text-muted-foreground leading-relaxed"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5 mt-0.5 shrink-0 text-emerald-500/70" />
@@ -642,7 +648,7 @@ export default function Home() {
             <motion.h1
               variants={fadeUp}
               custom={0}
-              className="text-4xl sm:text-5xl lg:text-6xl xl:text-7xl font-black tracking-tight bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent"
+              className="text-4xl sm:text-5xl lg:text-6xl xl:text-7xl font-black tracking-tight bg-gradient-to-r from-white via-white to-slate-400 bg-clip-text text-transparent"
             >
               {contact.name}
             </motion.h1>
@@ -677,6 +683,15 @@ export default function Home() {
                   icon: <Mail className="h-4 w-4" />,
                   text: contact.email,
                   href: `mailto:${contact.email}`,
+                },
+                {
+                  icon: (
+                    <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current">
+                      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+                    </svg>
+                  ),
+                  text: "WhatsApp",
+                  href: `https://wa.me/${contact.phone.replace(/[\s+]/g, "")}`,
                 },
                 {
                   icon: <MapPin className="h-4 w-4" />,
@@ -982,7 +997,7 @@ export default function Home() {
                 <div className="flex flex-wrap gap-2.5">
                   {references.map((ref, ri) => (
                     <motion.div
-                      key={ref}
+                      key={ref.name}
                       whileHover={{ scale: 1.05, y: -2 }}
                       whileTap={{ scale: 0.95 }}
                       initial={{ opacity: 0, scale: 0.8 }}
@@ -990,12 +1005,32 @@ export default function Home() {
                       viewport={{ once: true }}
                       transition={{ delay: ri * 0.04, duration: 0.3 }}
                     >
-                      <Badge
-                        variant="outline"
-                        className="py-2 px-3.5 text-sm font-medium hover:bg-muted transition-colors cursor-default"
-                      >
-                        {ref}
-                      </Badge>
+                      {ref.url === "modal" ? (
+                        <Dialog>
+                          <DialogTrigger asChild>
+                            <div className="px-4 py-2 text-sm rounded-lg border border-slate-600 bg-slate-800 text-white hover:bg-slate-700 hover:border-slate-400 transition-all duration-200 cursor-pointer select-none">
+                              {ref.name}
+                            </div>
+                          </DialogTrigger>
+                          <DialogContent className="sm:max-w-3xl">
+                            <DialogTitle className="sr-only">Ruffriders</DialogTitle>
+                            <div className="aspect-video w-full">
+                              <iframe
+                                className="w-full h-full rounded-lg"
+                                src="https://www.youtube.com/embed/Zhr1gAa1D6U"
+                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                allowFullScreen
+                              />
+                            </div>
+                          </DialogContent>
+                        </Dialog>
+                      ) : (
+                        <a href={ref.url} target="_blank" rel="noopener noreferrer">
+                          <div className="px-4 py-2 text-sm rounded-lg border border-slate-600 bg-slate-800 text-white hover:bg-slate-700 hover:border-slate-400 transition-all duration-200 cursor-pointer select-none">
+                            {ref.name}
+                          </div>
+                        </a>
+                      )}
                     </motion.div>
                   ))}
                 </div>
@@ -1031,13 +1066,12 @@ export default function Home() {
             </motion.a>
             <motion.a
               whileHover={{ scale: 1.1 }}
-              href="https://www.ruffriders.se"
+              href="https://whynotproductions.netlify.app/"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-muted-foreground hover:text-foreground transition-colors inline-flex items-center gap-1 text-xs"
+              className="text-muted-foreground hover:text-foreground transition-colors text-xs"
             >
-              <span>Ruffriders</span>
-              <ExternalLink className="h-3 w-3" />
+              Why Not Productions
             </motion.a>
           </div>
         </div>

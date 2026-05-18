@@ -29,7 +29,7 @@ export const metadata: Metadata = {
   ],
   authors: [{ name: "Lars-Josef Lindbom" }],
   icons: {
-    icon: "https://z-cdn.chatglm.cn/z-ai/static/logo.svg",
+    icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23d97706'><circle cx='12' cy='8' r='4'/><path d='M4 22a8 8 0 0 1 16 0z'/></svg>",
   },
   openGraph: {
     title: "Lars-Josef Lindbom — Building Services Manager / Site Supervisor",
